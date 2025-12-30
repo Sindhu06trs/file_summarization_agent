@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>🤖 File Summarization Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-main: linear-gradient(135deg, #0F172A, #1E293B);
+  --bg-card: #111827;
+  --bg-soft: #1E293B;
+  --border-light: #3B82F6;
+  --text-main: #E0F2FE;
+  --text-muted: #60A5FA;
+  --accent: #3B82F6;
+  --important-bullet: #FBBF24; /* amber for important points */
+  --answer-bullet: #34D399; /* green for Q&A answers */
+  --keyword-color: #F87171; /* red for keywords in summary */
+}
+
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Inter',sans-serif; }
+
+body {
+  display:flex;
+  min-height:100vh;
+  background: var(--bg-main);
+  color: var(--text-main);
+}
+
+/* SIDEBAR */
+.sidebar {
+  width:340px;
+  background: #111827;
+  border-right:2px solid var(--border-light);
+  padding:34px 28px;
+  height:100vh;
+}
+.sidebar h2 { font-size:24px; font-weight:800; margin-bottom:22px; color: var(--text-main); }
+.sidebar ul { padding-left:22px; }
+.sidebar li { font-size:16px; font-weight:500; margin-bottom:16px; line-height:1.7; color: var(--text-main); }
+
+/* MAIN */
+.main { flex:1; padding:36px 46px; }
+.header { text-align:center; font-size:38px; font-weight:800; letter-spacing:-0.5px; margin-bottom:34px; color: var(--text-main); text-shadow:0 2px 6px rgba(59,130,246,0.5); }
+
+.card {
+  background: var(--bg-card);
+  border:1px solid var(--border-light);
+  border-radius:18px;
+  padding:26px 28px;
+  margin-bottom:26px;
+  box-shadow:0 10px 24px rgba(59,130,246,0.2);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.card:hover { transform: translateY(-3px); box-shadow: 0 16px 32px rgba(59,130,246,0.5); }
+.card h3 { font-size:22px; font-weight:700; margin-bottom:16px; }
+
+/* DRAG & DROP */
+#dropZone {
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  padding: 28px;
+  text-align: center;
+  color: var(--text-main);
+  margin-bottom: 16px;
+  cursor: pointer;
+  transition: background 0.3s, border-color 0.3s;
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#dropZone.hover { background: rgba(59,130,246,0.1); border-color: var(--text-main); }
+
+/* INPUTS */
+input[type="file"] { display:none; }
+select, textarea { width:100%; padding:13px 16px; margin-bottom:16px; border-radius:12px; border:1px solid var(--border-light); background: var(--bg-soft); font-size:15px; color: var(--text-main); }
+textarea { resize:vertical; }
+
+/* BUTTONS */
+button.action { background: var(--accent); color:#fff; border:none; padding:13px 22px; border-radius:18px; font-size:15px; font-weight:700; cursor:pointer; transition: all 0.35s ease, box-shadow 0.35s ease; }
+button.action:hover { background:#2563EB; box-shadow:0 4px 16px rgba(59,130,246,0.6); transform: translateY(-2px); }
+
+/* COPY & DOWNLOAD */
+.copy-btn { position:absolute; top:18px; right:18px; background: #ffffff; border:1px solid var(--accent); padding:7px 14px; border-radius:14px; font-size:12px; font-weight:600; cursor:pointer; transition:all 0.3s ease; }
+.copy-btn:hover { background: var(--accent); color:#fff; }
+
+.download-btn { position:absolute; top:18px; right:100px; background: #ffffff; border:1px solid var(--accent); padding:7px 14px; border-radius:14px; font-size:12px; font-weight:600; cursor:pointer; transition:all 0.3s ease; }
+.download-btn:hover { background: var(--accent); color:#fff; }
+
+/* CONTENT */
+#summaryText { line-height:1.75; font-size:16px; color: var(--text-main); }
+.keywords span { display:inline-block; background: var(--bg-soft); padding:7px 12px; margin:5px; border-radius:16px; font-size:13px; font-weight:500; color: var(--keyword-color); }
+
+/* CUSTOM BULLETS */
+#importantText li, #answerOutput li { margin-bottom:12px; line-height:1.65; font-size:15px; list-style:none; position:relative; padding-left:24px; }
+#importantText li::before { content:"🔹"; position:absolute; left:0; color: var(--important-bullet);}
+#answerOutput li::before { content:"➡"; position:absolute; left:0; color: var(--answer-bullet); }
+
+.loading { font-style:italic; margin-top:12px; color: var(--text-main); }
+
+@media(max-width:900px){ .sidebar{display:none;} .main{padding:24px;} }
+</style>
+</head>
+
+<body>
+<div class="sidebar">
+  <h2>About the Agent</h2>
+  <ul>
+    <li>📄 Upload and process TXT, PDF, or DOCX files</li>
+    <li>🧠 Smart summarization using advanced NLP techniques</li>
+    <li>🔑 Extracts meaningful keywords automatically</li>
+    <li>📌 Highlights the most important insights clearly</li>
+    <li>🤖 Ask intelligent questions about your document</li>
+    <li>⚡ Fast, offline-first and privacy-friendly</li>
+  </ul>
+</div>
+
+<div class="main">
+  <div class="header">🤖 File Summarization Agent</div>
+
+  <div class="card">
+    <h3>Upload Document</h3>
+    <div id="dropZone">Drag & Drop file here or click to select</div>
+    <input type="file" id="fileInput" accept=".txt,.pdf,.docx,.csv">
+
+    
+    <select id="algorithmSelect">
+      <option value="lexrank">LexRank</option>
+      <option value="lsa">LSA</option>
+      <option value="text_rank">TextRank</option>
+    </select>
+    <select id="levelSelect">
+      <option value="short">Short Summary</option>
+      <option value="medium" selected>Medium Summary</option>
+      <option value="large">Detailed Summary</option>
+    </select>
+
+    <label><input type="checkbox" id="highlightSentences"> Highlight key sentences</label>
+    <button class="action" id="generateBtn">Generate Summary</button>
+  </div>
+
+  <div class="card" id="summaryCard" style="display:none; position:relative;">
+    <button class="copy-btn" onclick="copyText('summaryText')">Copy</button>
+    <button class="download-btn" onclick="downloadText('summaryText','summary.txt')">Download</button>
+    <h3>Summary</h3>
+    <p id="summaryText"></p>
+  </div>
+
+  <div class="card" id="keywordsCard" style="display:none; position:relative;">
+    <button class="copy-btn" onclick="copyText('keywordsText')">Copy</button>
+    <button class="download-btn" onclick="downloadText('keywordsText','keywords.txt')">Download</button>
+    <h3>Keywords</h3>
+    <div id="keywordsText" class="keywords"></div>
+  </div>
+
+  <div class="card" id="importantCard" style="display:none; position:relative;">
+    <button class="copy-btn" onclick="copyText('importantText')">Copy</button>
+    <button class="download-btn" onclick="downloadText('importantText','important_points.txt')">Download</button>
+    <h3>Important Points</h3>
+    <ul id="importantText"></ul>
+  </div>
+
+  <div class="card">
+    <h3>Ask a Question</h3>
+    <textarea id="questionInput" rows="3" placeholder="Ask something about the document..."></textarea>
+    <button class="action" id="askBtn">Ask</button>
+    <div class="loading" id="answerLoading" style="display:none;">Generating answer...</div>
+    <ul id="answerOutput"></ul>
+  </div>
+</div>
+
+<script>
+function copyText(id){
+  const el=document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent.trim());
+  alert("Copied to clipboard");
+}
+
+function downloadText(id, filename){
+  const el=document.getElementById(id);
+  let text = "";
+  if(el.tagName==="DIV"||el.tagName==="P") text=el.textContent.trim();
+  else if(el.tagName==="UL") text=Array.from(el.children).map(li=>li.textContent).join("\n");
+  const blob=new Blob([text],{type:"text/plain"});
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download=filename;
+  link.click();
+}
+
+// Drag & Drop with filename
+const dropZone=document.getElementById("dropZone");
+const fileInput=document.getElementById("fileInput");
+dropZone.addEventListener("click",()=>fileInput.click());
+dropZone.addEventListener("dragover",e=>{ e.preventDefault(); dropZone.classList.add("hover"); });
+dropZone.addEventListener("dragleave",()=>dropZone.classList.remove("hover"));
+dropZone.addEventListener("drop",e=>{
+  e.preventDefault(); dropZone.classList.remove("hover");
+  if(e.dataTransfer.files.length){
+    fileInput.files=e.dataTransfer.files;
+    dropZone.textContent=e.dataTransfer.files[0].name;
+  }
+});
+fileInput.addEventListener("change",()=>dropZone.textContent=fileInput.files.length?fileInput.files[0].name:"Drag & Drop file here or click to select");
+
+// Generate summary
+document.getElementById("generateBtn").addEventListener("click",()=>{
+  if(!fileInput.files.length) return alert("Please select a file.");
+  const formData=new FormData();
+  formData.append("file",fileInput.files[0]);
+  formData.append("algorithm",document.getElementById("algorithmSelect").value);
+  formData.append("level",document.getElementById("levelSelect").value);
+  formData.append("highlight_sentences",document.getElementById("highlightSentences").checked);
+
+  fetch("/generate_summary",{method:"POST",body:formData})
+    .then(res=>res.json())
+    .then(data=>{
+      let summary=data.summary;
+      data.keywords.forEach(k=>{
+        const regex=new RegExp(`\\b(${k})\\b`,"gi");
+        summary=summary.replace(regex,'<span style="color:var(--keyword-color); font-weight:600;">$1</span>');
+      });
+      document.getElementById("summaryText").innerHTML=summary;
+      document.getElementById("summaryCard").style.display="block";
+
+      const kwDiv=document.getElementById("keywordsText"); kwDiv.innerHTML="";
+      data.keywords.forEach(k=>{const span=document.createElement("span"); span.textContent=k; kwDiv.appendChild(span);});
+      document.getElementById("keywordsCard").style.display="block";
+
+      const ipUl=document.getElementById("importantText"); ipUl.innerHTML="";
+      data.important_points.forEach(pt=>{const li=document.createElement("li"); li.textContent=pt; ipUl.appendChild(li);});
+      document.getElementById("importantCard").style.display="block";
+    }).catch(console.error);
+});
+
+// Ask questions
+document.getElementById("askBtn").addEventListener("click",()=>{
+  const question=document.getElementById("questionInput").value.trim();
+  if(!question) return alert("Enter a question.");
+  document.getElementById("answerLoading").style.display="block";
+  const context=document.getElementById("summaryText").textContent;
+
+  fetch("/ask",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:`question=${encodeURIComponent(question)}&context=${encodeURIComponent(context)}`})
+    .then(res=>res.json())
+    .then(data=>{
+      document.getElementById("answerLoading").style.display="none";
+      const answerOutput=document.getElementById("answerOutput"); answerOutput.innerHTML="";
+      data.answer.split("\n").forEach(line=>{const li=document.createElement("li"); li.textContent=line; answerOutput.appendChild(li);});
+    }).catch(console.error);
+});
+</script>
+</body>
+</html>
